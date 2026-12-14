@@ -1,1 +1,1 @@
-export const BENCH_TOUCH = "2026-12-14-gh23-vercel-node-r1-063614";
+export const BENCH_TOUCH = "2026-12-14-gh23-fly-node-r2-063646";
