@@ -38,8 +38,23 @@ if (process.env.NODE_ENV === "production") {
 } else {
   app.get("/", (req, res) => res.json({ status: "API is running on /api" }));
 }
+// Workaround: Railway sometimes drops the first lines that a container prints, the markers included. The first
+// /version request comes after the app is up, and Railway keeps lines printed that late, so print both markers again
+// with their original times. The parsers use the first copy of each marker.
+let listeningMs = null;
+let markersReprinted = false;
+function reprintMarkers() {
+  if (markersReprinted) return;
+  markersReprinted = true;
+  if (process.env.BENCH_START_MS) console.log(`::bench::start ${process.env.BENCH_START_MS}`);
+  if (listeningMs) console.log(`::bench::listening ${listeningMs}`);
+}
+
 // Independent of the database, so the benchmark probe can identify the deployment before any query works.
-app.get("/version", (req, res) => res.json({ commit: BUILD_COMMIT, run: RUN_ID, deployment: DEPLOYMENT_ID }));
+app.get("/version", (req, res) => {
+  reprintMarkers();
+  res.json({ commit: BUILD_COMMIT, run: RUN_ID, deployment: DEPLOYMENT_ID });
+});
 app.use("/api/users", usersRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/articles", articlesRoutes);
@@ -57,7 +72,8 @@ app.use(errorHandler);
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
       // The benchmark parsers read this marker as the end of app boot.
-      console.log(`::bench::listening ${Date.now()}`);
+      listeningMs = Date.now();
+      console.log(`::bench::listening ${listeningMs}`);
     });
   } catch (error) {
     console.error("Unable to initialize the database:", error);
